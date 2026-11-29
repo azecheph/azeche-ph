@@ -801,6 +801,29 @@
             </div>
         </div>
 
+        <!-- RESUMEN DE LA BÚSQUEDA POR PROVEEDOR (historial de pagos) -->
+        <div id="resumenBusqueda" class="actions-panel" style="display:none; background:white; margin-bottom:20px;">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
+                <div style="flex:1; min-width:220px;">
+                    <div style="font-weight:700; color:#667eea; font-size:15px;">📒 Historial: <span id="rbProveedor"></span></div>
+                    <div id="rbNota" style="color:#888; font-size:12px; margin-top:2px;"></div>
+                </div>
+                <div style="padding:8px 14px; background:#f0f4ff; border-radius:8px; text-align:center;">
+                    <div style="font-size:11px; color:#666;">Facturas</div><div id="rbFacturas" style="font-weight:700;">0</div>
+                </div>
+                <div style="padding:8px 14px; background:#f0f4ff; border-radius:8px; text-align:center;">
+                    <div style="font-size:11px; color:#666;">Total facturado</div><div id="rbTotal" style="font-weight:700;">$0</div>
+                </div>
+                <div style="padding:8px 14px; background:#e8f5e9; border-radius:8px; text-align:center;">
+                    <div style="font-size:11px; color:#666;">Pagado</div><div id="rbPagado" style="font-weight:700; color:#2e7d32;">$0</div>
+                </div>
+                <div style="padding:8px 14px; background:#ffebee; border-radius:8px; text-align:center;">
+                    <div style="font-size:11px; color:#666;">Pendiente</div><div id="rbPendiente" style="font-weight:700; color:#c62828;">$0</div>
+                </div>
+                <button class="btn btn-success" onclick="exportarBusqueda()">📥 Excel de la búsqueda</button>
+            </div>
+        </div>
+
         <!-- TABLA DE CUENTAS -->
         <div class="table-container">
             <div class="table-wrapper">
@@ -1189,12 +1212,27 @@
                         <input type="date" id="editarFechaVencimiento">
                     </div>
                 </div>
-                
+
+                <!-- ESTADO: se puede devolver a Pendiente si se marcó Pagada por error -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Estado</label>
+                        <select id="editarEstado" onchange="if (this.value === 'Pendiente') document.getElementById('editarFechaPago').value = '';">
+                            <option value="Pendiente">Pendiente</option>
+                            <option value="Pagada">Pagada</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Pago</label>
+                        <input type="date" id="editarFechaPago">
+                    </div>
+                </div>
+
                 <!-- NUEVOS CAMPOS -->
                 <div class="form-row">
                     <div class="form-group">
                         <label>Método de Pago</label>
-                        <select id="editarMetodoPago">
+                        <select id="editarMetodoPago" onchange="if (this.value === 'Factura Domiciliada') document.getElementById('editarEstado').value = 'Pagada';">
                             <option value="">Seleccionar...</option>
                             <option value="Transferencia">Transferencia</option>
                             <option value="Cheque">Cheque</option>
@@ -2025,7 +2063,7 @@
             const saldoColor = saldoActual <= 0 ? '#00B853' : '#e53935';
 
             return `
-                <tr data-id="${id}" data-proveedor="${(cuenta.proveedor || '').toLowerCase()}" data-fecha="${cuenta.fechaRecepcion || ''}" data-estado="${cuenta.estado || 'Pendiente'}" data-saldo="${saldoActual}">
+                <tr data-id="${id}" data-proveedor="${(cuenta.proveedor || '').toLowerCase()}" data-fecha="${cuenta.fechaRecepcion || ''}" data-estado="${cuenta.estado || 'Pendiente'}" data-saldo="${saldoActual}" data-nid="${String(cuenta.numeroId || '').split('-')[0].replace(/\D/g, '')}" data-total="${(parseFloat(cuenta.valorNeto) || 0) + saldoPendAnterior - notaCredito}">
                     <td>${cuenta.proveedor || ''}<br><span class="tag-arrastre" style="display:none; background:#fff3e0; color:#e65100; border:1px solid #ffb74d; border-radius:6px; padding:1px 6px; font-size:11px; font-weight:700; white-space:nowrap;"></span></td>
                     <td>${cuenta.tipoId || ''}</td>
                     <td>${cuenta.numeroId || ''}</td>
@@ -2064,7 +2102,8 @@
                         ${cuenta.estado !== 'Pagada' ?
                             `<button class="btn-table btn-pagar" onclick="marcarPagada('${id}')">✅</button>
                              <button class="btn-table btn-abonar" onclick="abrirModalAbono('${id}')">💳</button>
-                             <button class="btn-table" style="background:#ff9800;color:white;" onclick="abrirModalAnticipo('${id}')" title="Registrar anticipo">💰</button>` : ''}
+                             <button class="btn-table" style="background:#ff9800;color:white;" onclick="abrirModalAnticipo('${id}')" title="Registrar anticipo">💰</button>`
+                          : `<button class="btn-table" style="background:#757575;color:white;" onclick="desmarcarPagada('${id}')" title="Devolver a Pendiente (si se marcó pagada por error)">↩️</button>`}
                         <button class="btn-table btn-eliminar" onclick="eliminarCuenta('${id}')">🗑️</button>
                     </td>
                 </tr>
@@ -2435,6 +2474,21 @@
             cargarResumen();
         };
         
+        // Devolver a Pendiente una cuenta marcada Pagada por error
+        window.desmarcarPagada = async function(id) {
+            if (!confirm('¿Devolver esta cuenta a PENDIENTE?\n\nSe borra la fecha de pago. Los abonos y anticipos no se tocan.')) return;
+            try {
+                await update(ref(db, `cuentas_por_pagar/${edificioActual}/${id}`), {
+                    estado: 'Pendiente',
+                    fechaPago: null
+                });
+                alert('↩️ Cuenta devuelta a Pendiente');
+                cargarResumen();
+            } catch (err) {
+                alert('❌ Error: ' + err.message);
+            }
+        };
+
         window.eliminarCuenta = async function(id) {
             if (!confirm('¿Eliminar esta cuenta? No se puede deshacer.')) return;
             
@@ -2465,6 +2519,8 @@
                 // Llenar formulario de edición
                 document.getElementById('editarId').value = id;
                 document.getElementById('editarEstadoActual').value = cuenta.estado || 'Pendiente';
+                document.getElementById('editarEstado').value = cuenta.estado === 'Pagada' ? 'Pagada' : 'Pendiente';
+                document.getElementById('editarFechaPago').value = cuenta.fechaPago || '';
                 document.getElementById('editarProveedor').value = cuenta.proveedor || '';
                 document.getElementById('editarTipoId').value = cuenta.tipoId || 'NIT';
                 document.getElementById('editarNumeroId').value = cuenta.numeroId || '';
@@ -2531,8 +2587,13 @@
             
             try {
                 const metodoPagoVal = document.getElementById('editarMetodoPago').value || '';
-                const estadoActual = document.getElementById('editarEstadoActual').value || 'Pendiente';
-                const estadoFinal = metodoPagoVal === 'Factura Domiciliada' ? 'Pagada' : estadoActual;
+                // El estado lo decide el campo "Estado" del formulario (antes no se podía
+                // devolver a Pendiente una cuenta marcada Pagada por error).
+                const estadoFinal = document.getElementById('editarEstado').value === 'Pagada' ? 'Pagada' : 'Pendiente';
+                const fechaPagoVal = document.getElementById('editarFechaPago').value;
+                const fechaPagoFinal = estadoFinal === 'Pagada'
+                    ? (fechaPagoVal || new Date().toISOString().split('T')[0])
+                    : null;
                 const datosActualizados = {
                     proveedor: proveedor,
                     tipoId: document.getElementById('editarTipoId').value,
@@ -2557,6 +2618,7 @@
                     fechaRecepcion: document.getElementById('editarFechaRecepcion').value || null,
                     fechaVencimiento: document.getElementById('editarFechaVencimiento').value || null,
                     estado: estadoFinal,
+                    fechaPago: fechaPagoFinal,
                     metodoPago: metodoPagoVal,
                     categoriaGasto: document.getElementById('editarCategoriaGasto').value || '',
                     prioridad: document.getElementById('editarPrioridad').value || 'Media',
@@ -2579,6 +2641,101 @@
             }
         };
         
+        // ═══════════════════════════════════════════════════════════════
+        // EXCEL: piezas compartidas (Excel del mes y Excel de la búsqueda)
+        // ═══════════════════════════════════════════════════════════════
+        const sumaMontos = (obj) => obj ? Object.values(obj).reduce((s, a) => s + (parseFloat(a.monto) || 0), 0) : 0;
+
+        // Copia de la cuenta con los valores calculados que usa el Excel
+        function prepararCuentaExcel(id, datos) {
+            const c = { id, ...datos };
+            c._anticipo = c.anticipos ? sumaMontos(c.anticipos) : (parseFloat(c.anticipo) || 0);
+            c._abonos = sumaMontos(c.abonos);
+            c._saldoAnt = parseFloat(c.saldoPendienteAnterior) || 0;
+            c._nc = parseFloat(c.notaCreditoMonto) || 0;
+            c._saldo = (parseFloat(c.valorNeto) || 0) + c._saldoAnt - c._anticipo - c._abonos - c._nc;
+            return c;
+        }
+
+        // Hoja con el formato acordado (Valor Neto en Q) y fila de TOTALES.
+        // Devuelve { ws, filaTot } para poder agregar filas debajo.
+        function construirHojaCuentas(cuentas) {
+            // Crear datos para Excel
+            const encabezados = ['Proveedor', 'Tipo de ID', 'No. Identificación', 'Banco', 'Tipo de Cuenta',
+                'Número de Cuenta', 'Concepto', 'Nro Factura', 'Valor Bruto', 'AIU', 'IVA', 'Retención',
+                'Anticipo', 'Nota Credito', 'Saldo Anterior', 'Abonos', 'Valor Neto a Pagar',
+                'Fecha de Recepción', 'Fecha de Vencimiento',
+                'Fecha de Pago', 'Estado', 'Método de Pago', 'Categoría del Gasto', 'Prioridad', 'Observaciones'];
+
+            const filas = cuentas.map(c => {
+                const obs = c._tipo === 'arrastre'
+                    ? `Pendiente de ${textoMesDe(c.fechaRecepcion)}` + (c.observaciones ? ` — ${c.observaciones}` : '')
+                    : (c.observaciones || '');
+                return [
+                    c.proveedor || '', c.tipoId || 'NIT', c.numeroId || '', c.banco || '',
+                    c.tipoCuenta || '', c.numeroCuenta || '', c.concepto || '', c.facturaNo || '',
+                    parseFloat(c.valorBruto) || 0, parseFloat(c.aiu) || 0, parseFloat(c.iva) || 0, parseFloat(c.retencion) || 0,
+                    // Siempre número (0 si no hay): una celda de texto vacío
+                    // hace que Excel muestre #¡VALOR! en la fórmula del Valor Neto
+                    c._anticipo || 0, c._nc || 0, c._saldoAnt || 0, c._abonos || 0,
+                    null, // Valor Neto a Pagar: fórmula, se llena abajo
+                    c.fechaRecepcion || '', c.fechaVencimiento || '', c.fechaPago || '',
+                    c.estado || 'Pendiente', c.metodoPago || '', c.categoriaGasto || '',
+                    c.prioridad || 'Media', obs
+                ];
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet([encabezados, ...filas]);
+
+            // Valor Neto a Pagar = Bruto + AIU + IVA - Retención - Anticipo - Nota Crédito + Saldo Anterior - Abonos
+            const netoDe = (f) => f[8] + f[9] + f[10] - f[11] - f[12] - f[13] + f[14] - f[15];
+            filas.forEach((f, i) => {
+                const r = i + 2;
+                ws[`Q${r}`] = { t: 'n', v: netoDe(f), f: `SUM(I${r}+J${r}+K${r}-L${r}-M${r}-N${r}+O${r}-P${r})` };
+            });
+
+            // Fila de totales (dos filas en blanco después de la última cuenta)
+            const ultima = filas.length + 1;
+            const filaTot = ultima + 3;
+            ws[`A${filaTot}`] = { t: 's', v: 'TOTALES' };
+            ['I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'].forEach((col, k) => {
+                const total = filas.reduce((s, f) => s + (k === 8 ? netoDe(f) : (parseFloat(f[8 + k]) || 0)), 0);
+                ws[`${col}${filaTot}`] = { t: 'n', v: total, f: `SUM(${col}2:${col}${filaTot - 1})` };
+            });
+            ws['!ref'] = `A1:Y${filaTot}`;
+        
+            // Ajustar anchos de columnas
+            ws['!cols'] = [
+                { wch: 30 }, // Proveedor
+                { wch: 12 }, // Tipo de ID
+                { wch: 18 }, // No. ID
+                { wch: 20 }, // Banco
+                { wch: 15 }, // Tipo de Cuenta
+                { wch: 20 }, // Número de Cuenta
+                { wch: 35 }, // Concepto
+                { wch: 15 }, // Nro Factura / CAE
+                { wch: 14 }, // Valor Bruto
+                { wch: 12 }, // AIU
+                { wch: 12 }, // IVA
+                { wch: 16 }, // Retención
+                { wch: 14 }, // Anticipo
+                { wch: 14 }, // Nota Credito
+                { wch: 14 }, // Saldo Anterior
+                { wch: 14 }, // Abonos
+                { wch: 18 }, // Valor Neto a Pagar
+                { wch: 18 }, // Fecha Recepción
+                { wch: 20 }, // Fecha Vencimiento
+                { wch: 15 }, // Fecha Pago
+                { wch: 12 }, // Estado
+                { wch: 18 }, // Método de Pago
+                { wch: 25 }, // Categoría del Gasto
+                { wch: 12 }, // Prioridad
+                { wch: 40 }  // Observaciones
+            ];
+        
+            return { ws, filaTot };
+        }
+
         window.descargarExcel = async function() {
             if (!edificioActual) {
                 alert('❌ Selecciona un edificio primero');
@@ -2607,16 +2764,10 @@
                 // (no "Pagada" y con saldo > 0). Esas pasan al mes siguiente hasta pagarse.
                 const filtroAnio = (document.getElementById('filtroAnio') || {}).value || String(new Date().getFullYear());
                 const periodo = `${filtroAnio}-${filtroMes}`;
-                const sumaLista = (obj) => obj ? Object.values(obj).reduce((s, a) => s + (parseFloat(a.monto) || 0), 0) : 0;
                 const cuentas = [];
                 snapshot.forEach((childSnapshot) => {
-                    const c = { id: childSnapshot.key, ...childSnapshot.val() };
-                    c._anticipo = c.anticipos ? sumaLista(c.anticipos) : (parseFloat(c.anticipo) || 0);
-                    c._abonos = sumaLista(c.abonos);
-                    c._saldoAnt = parseFloat(c.saldoPendienteAnterior) || 0;
-                    c._nc = parseFloat(c.notaCreditoMonto) || 0;
-                    const saldo = (parseFloat(c.valorNeto) || 0) + c._saldoAnt - c._anticipo - c._abonos - c._nc;
-                    c._tipo = tipoEnPeriodo(c.fechaRecepcion, c.estado, saldo, periodo);
+                    const c = prepararCuentaExcel(childSnapshot.key, childSnapshot.val());
+                    c._tipo = tipoEnPeriodo(c.fechaRecepcion, c.estado, c._saldo, periodo);
                     if (c._tipo) cuentas.push(c);
                 });
 
@@ -2629,82 +2780,8 @@
                 cuentas.sort((a, b) => (a._tipo === b._tipo ? 0 : a._tipo === 'arrastre' ? -1 : 1)
                     || (a.fechaRecepcion || '').localeCompare(b.fechaRecepcion || ''));
 
-                // Crear datos para Excel
-                const encabezados = ['Proveedor', 'Tipo de ID', 'No. Identificación', 'Banco', 'Tipo de Cuenta',
-                    'Número de Cuenta', 'Concepto', 'Nro Factura', 'Valor Bruto', 'AIU', 'IVA', 'Retención',
-                    'Anticipo', 'Nota Credito', 'Saldo Anterior', 'Abonos', 'Valor Neto a Pagar',
-                    'Fecha de Recepción', 'Fecha de Vencimiento',
-                    'Fecha de Pago', 'Estado', 'Método de Pago', 'Categoría del Gasto', 'Prioridad', 'Observaciones'];
-
-                const filas = cuentas.map(c => {
-                    const obs = c._tipo === 'arrastre'
-                        ? `Pendiente de ${textoMesDe(c.fechaRecepcion)}` + (c.observaciones ? ` — ${c.observaciones}` : '')
-                        : (c.observaciones || '');
-                    return [
-                        c.proveedor || '', c.tipoId || 'NIT', c.numeroId || '', c.banco || '',
-                        c.tipoCuenta || '', c.numeroCuenta || '', c.concepto || '', c.facturaNo || '',
-                        parseFloat(c.valorBruto) || 0, parseFloat(c.aiu) || 0, parseFloat(c.iva) || 0, parseFloat(c.retencion) || 0,
-                        // Siempre número (0 si no hay): una celda de texto vacío
-                        // hace que Excel muestre #¡VALOR! en la fórmula del Valor Neto
-                        c._anticipo || 0, c._nc || 0, c._saldoAnt || 0, c._abonos || 0,
-                        null, // Valor Neto a Pagar: fórmula, se llena abajo
-                        c.fechaRecepcion || '', c.fechaVencimiento || '', c.fechaPago || '',
-                        c.estado || 'Pendiente', c.metodoPago || '', c.categoriaGasto || '',
-                        c.prioridad || 'Media', obs
-                    ];
-                });
-
-                // Crear workbook
                 const wb = XLSX.utils.book_new();
-                const ws = XLSX.utils.aoa_to_sheet([encabezados, ...filas]);
-
-                // Valor Neto a Pagar = Bruto + AIU + IVA - Retención - Anticipo - Nota Crédito + Saldo Anterior - Abonos
-                const netoDe = (f) => f[8] + f[9] + f[10] - f[11] - f[12] - f[13] + f[14] - f[15];
-                filas.forEach((f, i) => {
-                    const r = i + 2;
-                    ws[`Q${r}`] = { t: 'n', v: netoDe(f), f: `SUM(I${r}+J${r}+K${r}-L${r}-M${r}-N${r}+O${r}-P${r})` };
-                });
-
-                // Fila de totales (dos filas en blanco después de la última cuenta)
-                const ultima = filas.length + 1;
-                const filaTot = ultima + 3;
-                ws[`A${filaTot}`] = { t: 's', v: 'TOTALES' };
-                ['I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'].forEach((col, k) => {
-                    const total = filas.reduce((s, f) => s + (k === 8 ? netoDe(f) : (parseFloat(f[8 + k]) || 0)), 0);
-                    ws[`${col}${filaTot}`] = { t: 'n', v: total, f: `SUM(${col}2:${col}${filaTot - 1})` };
-                });
-                ws['!ref'] = `A1:Y${filaTot}`;
-                
-                // Ajustar anchos de columnas
-                ws['!cols'] = [
-                    { wch: 30 }, // Proveedor
-                    { wch: 12 }, // Tipo de ID
-                    { wch: 18 }, // No. ID
-                    { wch: 20 }, // Banco
-                    { wch: 15 }, // Tipo de Cuenta
-                    { wch: 20 }, // Número de Cuenta
-                    { wch: 35 }, // Concepto
-                    { wch: 15 }, // Nro Factura / CAE
-                    { wch: 14 }, // Valor Bruto
-                    { wch: 12 }, // AIU
-                    { wch: 12 }, // IVA
-                    { wch: 16 }, // Retención
-                    { wch: 14 }, // Anticipo
-                    { wch: 14 }, // Nota Credito
-                    { wch: 14 }, // Saldo Anterior
-                    { wch: 14 }, // Abonos
-                    { wch: 18 }, // Valor Neto a Pagar
-                    { wch: 18 }, // Fecha Recepción
-                    { wch: 20 }, // Fecha Vencimiento
-                    { wch: 15 }, // Fecha Pago
-                    { wch: 12 }, // Estado
-                    { wch: 18 }, // Método de Pago
-                    { wch: 25 }, // Categoría del Gasto
-                    { wch: 12 }, // Prioridad
-                    { wch: 40 }  // Observaciones
-                ];
-                
-                XLSX.utils.book_append_sheet(wb, ws, 'Cuentas por Pagar');
+                XLSX.utils.book_append_sheet(wb, construirHojaCuentas(cuentas).ws, 'Cuentas por Pagar');
                 
                 // Descargar
                 const nombreArchivo = `Cuentas_Por_Pagar_${edificioActual}_${NOMBRES_MES[parseInt(filtroMes)]}_${filtroAnio}.xlsx`;
@@ -2761,8 +2838,12 @@
             return `${NOMBRES_MES[parseInt(f.substring(5, 7))] || ''} ${f.substring(0, 4)}`.trim();
         }
 
+        // Minúsculas y sin tildes: "gomez" encuentra "Gómez"
+        const normalizarTexto = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
         window.aplicarFiltros = function() {
-            const filtroProveedor = document.getElementById('filtroProveedor').value.toLowerCase();
+            const filtroProveedor = normalizarTexto(document.getElementById('filtroProveedor').value);
+            const filtroDigitos = filtroProveedor.replace(/\D/g, '');
             const filtroMes = document.getElementById('filtroMes').value;
             const filtroAnio = (document.getElementById('filtroAnio') || {}).value || String(new Date().getFullYear());
             const periodo = filtroMes ? `${filtroAnio}-${filtroMes}` : '';
@@ -2770,9 +2851,30 @@
             const filas = document.querySelectorAll('#tablaCuerpo tr');
             let contador = 0;
 
+            // Agrupar por proveedor: si el nombre coincide, se incluyen también las
+            // facturas con el mismo No. de identificación aunque el nombre esté escrito
+            // distinto (ej. "Yesenia Gomez" y "Yesenia Gómez Hernández").
+            // Solo se juntan si además el nombre empieza con la misma palabra, para que
+            // un NIT mal digitado no mezcle dos proveedores distintos.
+            const nidsDelProveedor = new Set();
+            const primerasPalabras = new Set();
+            const primeraPalabra = (s) => normalizarTexto(s).split(/\s+/)[0] || '';
+            if (filtroProveedor) {
+                filas.forEach(fila => {
+                    const nid = fila.getAttribute('data-nid') || '';
+                    const prov = fila.getAttribute('data-proveedor');
+                    if (nid.length >= 6 && normalizarTexto(prov).includes(filtroProveedor)) {
+                        nidsDelProveedor.add(nid);
+                        primerasPalabras.add(primeraPalabra(prov));
+                    }
+                });
+            }
+            const resumen = { n: 0, total: 0, pagado: 0, pendiente: 0, nombres: new Set() };
+
             filas.forEach(fila => {
                 // Obtener datos de la fila
-                const proveedor = fila.getAttribute('data-proveedor') || '';
+                const proveedor = normalizarTexto(fila.getAttribute('data-proveedor'));
+                const nid = fila.getAttribute('data-nid') || '';
                 const fecha = fila.getAttribute('data-fecha') || '';
                 const estado = fila.getAttribute('data-estado') || '';
                 const saldo = parseFloat(fila.getAttribute('data-saldo')) || 0;
@@ -2790,19 +2892,101 @@
                 }
 
                 // Aplicar filtros
-                const coincideProveedor = !filtroProveedor || proveedor.includes(filtroProveedor);
+                const coincideProveedor = !filtroProveedor
+                    || proveedor.includes(filtroProveedor)
+                    || (nidsDelProveedor.has(nid) && primerasPalabras.has(primeraPalabra(proveedor)))
+                    || (filtroDigitos.length >= 5 && filtroDigitos === filtroProveedor.replace(/[\s.\-]/g, '') && nid.includes(filtroDigitos));
                 const coincideMes = !periodo || tipo !== '';
 
                 if (coincideProveedor && coincideMes) {
                     fila.style.display = '';
                     contador++;
+                    if (fila.getAttribute('data-id')) {
+                        const total = parseFloat(fila.getAttribute('data-total')) || 0;
+                        const pend = estado === 'Pagada' ? 0 : Math.max(saldo, 0);
+                        resumen.n++; resumen.total += total; resumen.pendiente += pend; resumen.pagado += total - pend;
+                        const celda = fila.querySelector('td');
+                        if (celda) resumen.nombres.add((celda.firstChild && celda.firstChild.textContent || '').trim());
+                    }
                 } else {
                     fila.style.display = 'none';
                 }
             });
-            
+
             // Actualizar contador
             document.getElementById('contadorFacturas').textContent = contador;
+
+            // Recuadro de historial: solo cuando se busca un proveedor
+            const caja = document.getElementById('resumenBusqueda');
+            if (caja) {
+                if (filtroProveedor && resumen.n > 0) {
+                    const cop = (v) => '$' + Math.round(v).toLocaleString('es-CO');
+                    const nombres = [...resumen.nombres].filter(Boolean);
+                    document.getElementById('rbProveedor').textContent = nombres.slice(0, 3).join(' / ') + (nombres.length > 3 ? ' …' : '');
+                    document.getElementById('rbNota').textContent =
+                        (periodo ? `${NOMBRES_MES[parseInt(filtroMes)]} ${filtroAnio}` : 'Todos los meses')
+                        + (nombres.length > 1 ? ` · ${nombres.length} nombres agrupados por No. de identificación` : '');
+                    document.getElementById('rbFacturas').textContent = resumen.n;
+                    document.getElementById('rbTotal').textContent = cop(resumen.total);
+                    document.getElementById('rbPagado').textContent = cop(resumen.pagado);
+                    document.getElementById('rbPendiente').textContent = cop(resumen.pendiente);
+                    caja.style.display = '';
+                } else {
+                    caja.style.display = 'none';
+                }
+            }
+        };
+
+        // ═══════════════════════════════════════════════════════════════
+        // EXCEL DE LA BÚSQUEDA: exporta exactamente las filas que se ven
+        // (proveedor y/o mes), ordenadas por fecha, con resumen de pagos.
+        // ═══════════════════════════════════════════════════════════════
+        window.exportarBusqueda = function() {
+            if (!edificioActual) { alert('❌ Selecciona un edificio primero'); return; }
+            const filtroMes = document.getElementById('filtroMes').value;
+            const filtroAnio = (document.getElementById('filtroAnio') || {}).value || String(new Date().getFullYear());
+            const periodo = filtroMes ? `${filtroAnio}-${filtroMes}` : '';
+            const texto = document.getElementById('filtroProveedor').value.trim();
+
+            const cuentas = [];
+            document.querySelectorAll('#tablaCuerpo tr[data-id]').forEach(fila => {
+                if (fila.style.display === 'none') return;
+                const id = fila.getAttribute('data-id');
+                if (!popoverData[id]) return;
+                const c = prepararCuentaExcel(id, popoverData[id]);
+                c._tipo = periodo ? tipoEnPeriodo(c.fechaRecepcion, c.estado, c._saldo, periodo) : '';
+                cuentas.push(c);
+            });
+            if (cuentas.length === 0) { alert('❌ No hay facturas en la búsqueda para exportar'); return; }
+
+            // Historial: de la más antigua a la más reciente
+            cuentas.sort((a, b) => (a.fechaRecepcion || '').localeCompare(b.fechaRecepcion || ''));
+
+            const { ws, filaTot } = construirHojaCuentas(cuentas);
+
+            // Resumen de pagos debajo de TOTALES
+            let total = 0, pendiente = 0;
+            cuentas.forEach(c => {
+                const t = (parseFloat(c.valorNeto) || 0) + c._saldoAnt - c._nc;
+                const p = c.estado === 'Pagada' ? 0 : Math.max(c._saldo, 0);
+                total += t; pendiente += p;
+            });
+            const r = filaTot + 2;
+            ws[`A${r}`]     = { t: 's', v: 'RESUMEN DE PAGOS' };
+            ws[`A${r + 1}`] = { t: 's', v: 'Facturas' };          ws[`Q${r + 1}`] = { t: 'n', v: cuentas.length };
+            ws[`A${r + 2}`] = { t: 's', v: 'Total facturado' };   ws[`Q${r + 2}`] = { t: 'n', v: total };
+            ws[`A${r + 3}`] = { t: 's', v: 'Total pagado' };      ws[`Q${r + 3}`] = { t: 'n', v: total - pendiente };
+            ws[`A${r + 4}`] = { t: 's', v: 'Saldo pendiente' };   ws[`Q${r + 4}`] = { t: 'n', v: pendiente };
+            ws['!ref'] = `A1:Y${r + 4}`;
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Historial');
+            const limpio = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            const nombreArchivo = `Historial_${limpio(texto) || 'Busqueda'}_${edificioActual}`
+                + (periodo ? `_${NOMBRES_MES[parseInt(filtroMes)]}_${filtroAnio}` : '')
+                + `_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(wb, nombreArchivo);
+            alert(`✅ Excel descargado\n\n📊 ${cuentas.length} facturas\n💰 Pendiente: $${Math.round(pendiente).toLocaleString('es-CO')}\n📁 ${nombreArchivo}`);
         };
         
         window.limpiarFiltros = function() {
