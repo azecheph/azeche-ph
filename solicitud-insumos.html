@@ -263,18 +263,26 @@ const db = getDatabase(app);
 
 // Cargar edificios dinámicamente desde Firebase.
 // Esta página es pública (sin login): lee edificios_publico (solo nombre, icono,
-// NIT y dirección). Si esa copia aún no existe, usa edificios como respaldo.
+// NIT y dirección). Si esa copia no existe todavía O no se puede leer (las reglas
+// aún no la abren al público), usa edificios como respaldo.
 let fuenteEdificios = null;
+function usarRespaldo() {
+    if (fuenteEdificios) return;
+    fuenteEdificios = 'respaldo';
+    onValue(ref(db, 'edificios'), (s) => { if (fuenteEdificios === 'respaldo') pintarEdificios(s); },
+        (err) => console.error('Sin acceso a edificios:', err));
+}
 onValue(ref(db, 'edificios_publico'), (snap) => {
     if (snap.exists()) {
         fuenteEdificios = 'publico';
         pintarEdificios(snap);
-    } else if (!fuenteEdificios) {
-        fuenteEdificios = 'respaldo';
-        onValue(ref(db, 'edificios'), (s) => { if (fuenteEdificios === 'respaldo') pintarEdificios(s); },
-            (err) => console.error('Sin acceso a edificios:', err));
+    } else {
+        usarRespaldo();
     }
-}, (err) => console.error('Sin acceso a edificios_publico:', err));
+}, (err) => {
+    console.warn('Sin acceso a edificios_publico, se usa edificios:', err.message);
+    usarRespaldo();
+});
 
 function pintarEdificios(snap) {
     const sel = document.getElementById('edificio');
