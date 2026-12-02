@@ -169,6 +169,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { leerPropietariosAsamblea } from './propietarios-publico.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -197,8 +198,7 @@
         // Cargar apartamentos del edificio
         async function cargarApartamentos() {
             try {
-                const propietariosRef = ref(db, `propietarios/${edificio}`);
-                const snapshot = await get(propietariosRef);
+                const snapshot = await leerPropietariosAsamblea(db, { ref, get }, edificio);
                 
                 if (!snapshot.exists()) {
                     mostrarError('❌ No hay propietarios registrados para este edificio');

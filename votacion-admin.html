@@ -340,6 +340,7 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, onValue, set, push, update, remove, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { sincronizarPropietariosPublico } from './propietarios-publico.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -599,6 +600,8 @@ async function cargarDatos() {
       const data = snapshot.val();
       if (data) {
         todosPropietariosData = data;
+        // Copia pública del edificio para las páginas de asamblea sin sesión
+        sincronizarPropietariosPublico(db, { ref, get, set }, data, edificioActual);
         const { combined, gKeys, k2c } = combinarPropietarios(data);
         // Excluir entradas cuyo primario sigue siendo garaje (sin apto asociado)
         propietariosCombinados = Object.fromEntries(Object.entries(combined).filter(([, p]) => !esGaraje(p.apto)));

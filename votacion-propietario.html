@@ -336,6 +336,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, onValue, get, update, set } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { leerPropietariosAsamblea } from './propietarios-publico.js';
 
         // Configuración Firebase - misma que votacion-admin
         const firebaseConfig = {
@@ -372,8 +373,7 @@
         // Cargar apartamentos desde Firebase (igual que registro-asamblea)
         async function cargarApartamentos() {
             try {
-                const propietariosRef = ref(db, `propietarios/${edificioActual}`);
-                const snapshot = await get(propietariosRef);
+                const snapshot = await leerPropietariosAsamblea(db, { ref, get }, edificioActual);
                 
                 if (!snapshot.exists()) {
                     mostrarError('❌ No hay propietarios registrados para este edificio');

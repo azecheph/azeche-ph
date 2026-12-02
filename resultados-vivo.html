@@ -155,6 +155,7 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, onValue, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { leerPropietariosAsamblea } from './propietarios-publico.js';
 
 const firebaseConfig = {
 apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -249,8 +250,7 @@ console.error('Error cargando configuracion:', error);
 // Cargar todos los propietarios del edificio
 async function cargarPropietarios() {
 try {
-const propRef = ref(db, `propietarios/${edificio}`);
-const snapshot = await get(propRef);
+const snapshot = await leerPropietariosAsamblea(db, { ref, get }, edificio);
 if (snapshot.exists()) {
 todosPropietarios = snapshot.val();
 }

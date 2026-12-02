@@ -281,6 +281,7 @@ select:focus { outline: none; border-color: #0056B8; }
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, onValue, get, set } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { leerPropietariosAsamblea } from './propietarios-publico.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -393,7 +394,7 @@ if (edificio) {
 // ---- CARGAR PROPIETARIOS ----
 async function cargarPropietarios() {
   try {
-    const snap = await get(ref(db, `propietarios/${edificio}`));
+    const snap = await leerPropietariosAsamblea(db, { ref, get }, edificio);
     if (!snap.exists()) {
       mostrarError('No hay propietarios registrados para este edificio.');
       document.getElementById('loadingProps').style.display = 'none';

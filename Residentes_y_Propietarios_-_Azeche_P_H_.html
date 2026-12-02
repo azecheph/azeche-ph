@@ -568,7 +568,8 @@
     </script>
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-        import { getDatabase, ref, onValue, push, set, remove, update } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { getDatabase, ref, onValue, push, set, remove, update, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { sincronizarPropietariosPublico } from './propietarios-publico.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -614,6 +615,8 @@
         onValue(propRef, (snapshot) => {
             dataPropietarios = snapshot.val() || {};
             renderizar();
+            // Copia pública (solo apto, nombre y coeficiente) para las páginas de asamblea sin sesión
+            sincronizarPropietariosPublico(db, { ref, get, set }, dataPropietarios);
         });
 
         onValue(resRef, (snapshot) => {
