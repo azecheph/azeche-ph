@@ -436,14 +436,6 @@
     const auth = getAuth(app);
     const db  = getDatabase(app);
 
-    // Edificios predeterminados para migración inicial
-    const EDIFICIOS_DEFAULT = [
-        { nombre:'Nepal 2',           edificioId:'nepal-2',            tipo:'EDIFICIO', icono:'🏢',  email:'Nepal2edifico@gmail.com',           password:'Nepal&2025',        direccion:'Calle 55 #4a-24',  rut:'830142380-4', telefono:'', matricula:'', chip:'', catastral:'', polizaNo:'', aseguradora:'', polizaVence:'', polizaValor:'', cuentasBancarias:'', clavesCamaras:'', notas:'' },
-        { nombre:'Pinos del Country', edificioId:'pinos-del-country',  tipo:'EDIFICIO', icono:'🌲',  email:'pinosdelcountryedificio@gmail.com',  password:'pinos%2024*',       direccion:'CR 12 127 B - 23', rut:'830059667-8', telefono:'', matricula:'', chip:'', catastral:'', polizaNo:'', aseguradora:'', polizaVence:'', polizaValor:'', cuentasBancarias:'', clavesCamaras:'', notas:'' },
-        { nombre:'Convivienda I',     edificioId:'convivienda-1',      tipo:'EDIFICIO', icono:'🏘️', email:'edificioconvivienda@gmail.com',       password:'Convivi#2024',      direccion:'CR 10a #138-71',   rut:'830112728-5', telefono:'', matricula:'', chip:'', catastral:'', polizaNo:'', aseguradora:'', polizaVence:'', polizaValor:'', cuentasBancarias:'', clavesCamaras:'', notas:'' },
-        { nombre:'Avalon',            edificioId:'avalon',             tipo:'EDIFICIO', icono:'🏰',  email:'edificioavalonadm@gmail.com',        password:'admin.avalon&2025', direccion:'Calle 65 #9-07',   rut:'800245101-1', telefono:'', matricula:'', chip:'', catastral:'', polizaNo:'', aseguradora:'', polizaVence:'', polizaValor:'', cuentasBancarias:'', clavesCamaras:'', notas:'' },
-    ];
-
     // Mapa de nombres conocidos a sus slugs (para migración de registros existentes)
     const SLUGS_CONOCIDOS = {
         'Nepal 2':'nepal-2', 'nepal 2':'nepal-2',
@@ -480,11 +472,9 @@
     // ══════════════════════════════════════════════════
     async function inicializar() {
         const snap = await get(ref(db, 'edificios'));
-        if (!snap.exists()) {
-            for (const ed of EDIFICIOS_DEFAULT) {
-                await push(ref(db, 'edificios'), ed);
-            }
-        } else {
+        // Ya no se siembran edificios desde el código: si edificios/ está vacío, la lista queda vacía
+        // y se agregan con el botón "Nuevo edificio".
+        if (snap.exists()) {
             // Migración: agregar edificioId a registros que no lo tienen, y corregir slugs incorrectos
             const SLUGS_INCORRECTOS = {};
             const migraciones = [];
