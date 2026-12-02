@@ -517,7 +517,7 @@
     }
 
     // ══════════════════════════════════════════════════
-    // COPIA PÚBLICA: edificios_publico/{key} = { nombre, icono, rut, direccion, edificioId }
+    // COPIA PÚBLICA: edificios_publico/{key} = { nombre, icono, rut, direccion, edificioId[, coeficienteQuorum] }
     // edificios/ exige sesión (contraseñas, claves, cuentas). Las páginas sin login
     // (solicitud-insumos) leen solo esta copia sin datos sensibles.
     // ══════════════════════════════════════════════════
@@ -534,6 +534,10 @@
                 direccion:  d.direccion || '',
                 edificioId: d.edificioId || ''
             };
+            // Quórum del reglamento, si el edificio lo tiene (lo usan votacion-pantalla y resultados-vivo)
+            if (d.coeficienteQuorum !== undefined && d.coeficienteQuorum !== '') {
+                publico[child.key].coeficienteQuorum = d.coeficienteQuorum;
+            }
         });
         const json = JSON.stringify(publico);
         if (json === ultimoPublico) return;

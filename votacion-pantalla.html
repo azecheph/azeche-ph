@@ -244,6 +244,7 @@
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, onValue, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
         import { leerPropietariosAsamblea } from './propietarios-publico.js';
+        import { leerQuorumEdificio, porcentajeQuorum } from './asamblea-quorum.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -292,24 +293,19 @@
         }
 
         let coefRequerido = 0.5;
+        let coefPresenteActual = 0;
+        function pintarQuorum() {
+            document.getElementById('quorumPorcentaje').textContent = porcentajeQuorum(coefPresenteActual, coefRequerido) + '%';
+        }
         let todosPropietarios = {};
         let asistentesActuales = {};
         let votacionActualData = null;
 
         // Cargar configuracion del edificio
         async function cargarConfiguracionEdificio() {
-            try {
-                const edificioRef = ref(db, `edificios/${edificio}`);
-                const snapshot = await get(edificioRef);
-                if (snapshot.exists()) {
-                    const datos = snapshot.val();
-                    if (datos.coeficienteQuorum) {
-                        coefRequerido = datos.coeficienteQuorum;
-                    }
-                }
-            } catch (error) {
-                console.error('Error cargando configuracion:', error);
-            }
+            // edificios/ exige sesión: el quórum del reglamento se lee de edificios_publico
+            coefRequerido = await leerQuorumEdificio(db, { ref, get }, edificio);
+            pintarQuorum(); // los asistentes pueden haber llegado antes que el quórum del reglamento
         }
 
         // Cargar todos los propietarios del edificio
@@ -424,9 +420,9 @@
             });
             document.getElementById('coeficienteTotal').textContent = (coefTotal * 100).toFixed(2) + '%';
 
-            // Quorum dinamico basado en coeficiente requerido
-            const quorum = coefRequerido > 0 ? Math.min(100, (coefTotal / coefRequerido) * 100) : 0;
-            document.getElementById('quorumPorcentaje').textContent = Math.round(quorum) + '%';
+            // Ley 675, art. 45: quórum = MÁS de la mitad (estrictamente mayor); 100 % solo cuando lo hay
+            coefPresenteActual = coefTotal;
+            pintarQuorum();
 
             actualizarFaltantesRegistro();
             actualizarFaltantesVoto();
