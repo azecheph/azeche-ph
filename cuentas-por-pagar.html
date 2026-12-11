@@ -621,6 +621,7 @@
         .guia-tabla {
             width: 100%;
             border-collapse: collapse;
+            min-width: 0;
             font-size: 13px;
         }
         .guia-tabla th {
@@ -649,6 +650,23 @@
             margin: 2px 3px 2px 0;
             white-space: nowrap;
         }
+        .guia-mes-selector { display: flex; gap: 15px; margin-bottom: 10px; flex-wrap: wrap; }
+        .guia-mes-selector label { font-size: 13px; font-weight: 600; color: #555; }
+        .guia-mes-selector select { margin-left: 5px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+        .guia-resumen { background: #f0f4ff; border-left: 4px solid #667eea; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: #333; }
+        .guia-resumen .guia-alerta { color: #c62828; font-size: 12px; margin-top: 4px; }
+        .guia-tabla td.guia-centro { text-align: center; }
+        .guia-estado { font-size: 18px; border: none; background: none; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+        .guia-estado:hover { background: #ede7f6; }
+        .guia-estado[disabled] { cursor: default; opacity: 1; color: inherit; }
+        .guia-estado[disabled]:hover { background: none; }
+        .guia-pago { font-size: 12px; font-weight: 700; white-space: nowrap; padding: 3px 8px; border-radius: 10px; display: inline-block; }
+        .guia-pago-pagada { background: #e8f5e9; color: #2e7d32; }
+        .guia-pago-por-pagar { background: #fff8e1; color: #e65100; }
+        .guia-pago-vencida { background: #ffebee; color: #c62828; }
+        .guia-tipo-link { font-size: 11px; color: #999; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+        .guia-tipo-tag { font-size: 10px; background: #eee; color: #777; padding: 1px 6px; border-radius: 8px; margin-left: 6px; }
+        .guia-fila-gris td { color: #aaa; }
 
         /* ── ABONOS ── */
         .abono-badge {
@@ -1286,14 +1304,26 @@
                 <h2>📋 Guía de Facturas Mensuales — <span id="guiaFacturasEdificioNombre"></span></h2>
                 <button class="btn-close" onclick="cerrarModal('modalGuiaFacturas')">&times;</button>
             </div>
-            <p class="guia-facturas-sub">Proveedores que facturan habitualmente cada mes en este edificio. Los días mostrados son de referencia (registrados en Mayo/Junio) para recordar qué facturas siempre hay que agregar.</p>
+            <div class="guia-mes-selector">
+                <label>Mes:
+                    <select id="guiaMes" onchange="renderGuiaFacturas()"></select>
+                </label>
+                <label>Año:
+                    <select id="guiaAnio" onchange="renderGuiaFacturas()"></select>
+                </label>
+            </div>
+            <p class="guia-facturas-sub">Proveedores que facturan habitualmente cada mes en este edificio. "Llegó" = registrada en Cuentas por Pagar con fecha de recepción en el mes. Haz clic en ⏳ / 🔴 para marcar "No aplica este mes" (y en ➖ para quitarlo).</p>
             <p class="guia-facturas-sub" id="guiaFacturasNota" style="display:none; color:#e65100; font-weight: 600;"></p>
+            <div id="guiaResumen" class="guia-resumen"></div>
             <div style="overflow-x: auto;">
                 <table class="guia-tabla">
                     <thead>
                         <tr>
                             <th>Proveedor</th>
-                            <th>Días de Referencia (Mayo / Junio)</th>
+                            <th style="text-align:center;">Día habitual</th>
+                            <th style="text-align:center;">Estado</th>
+                            <th style="text-align:center;">Pago</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="guiaFacturasCuerpo"></tbody>
@@ -1426,6 +1456,7 @@
         // Firebase
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, push, set, onValue, update, remove, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { getAuth } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyB-RIKKCnOcOctlNDKwM6Enx1Ls-wOMZSo",
@@ -1505,12 +1536,12 @@
                     { nombre: 'Gloria Azcárate', fechas: '05-12, 06-15' },
                     { nombre: 'Elevator Sistem Technology', fechas: '05-19' },
                     { nombre: 'Yesenia Gómez', fechas: '05-19, 06-24' },
-                    { nombre: 'Nepal II (fondo)', fechas: '05-19 (x3)' },
+                    { nombre: 'Nepal II (fondo)', fechas: '05-19 (x3)', tipo: 'sin-seguimiento' },
                     { nombre: 'DESYSTEC', fechas: '05-04' },
                     { nombre: 'Allianz Seguros', fechas: '05-04' },
                     { nombre: 'Jesús Antonio Rojas', fechas: '05-15' },
                     { nombre: 'Inprovex', fechas: '06-23' },
-                    { nombre: 'DIAN', fechas: '05/06 (varios)' },
+                    { nombre: 'DIAN', fechas: '05/06 (varios)', tipo: 'sin-seguimiento' },
                 ]
             },
             'convivienda-1': {
@@ -1528,7 +1559,7 @@
                     { nombre: 'Gustavo Barriga', fechas: '05-29' },
                     { nombre: 'Superintendencia Notariado y Registro', fechas: '06-15' },
                     { nombre: 'Yesenia Gómez', fechas: '06-26, 06-10' },
-                    { nombre: 'DIAN', fechas: '06-15' },
+                    { nombre: 'DIAN', fechas: '06-15', tipo: 'sin-seguimiento' },
                 ]
             },
             'avalon': {
@@ -1538,7 +1569,7 @@
                     { nombre: 'Multigrast', fechas: '05-08, 06-15' },
                     { nombre: 'Gloria Azcárate', fechas: '05-11, 06-15' },
                     { nombre: 'Jesús Antonio Rojas', fechas: '05-15' },
-                    { nombre: 'DIAN', fechas: '05-11, 06-15' },
+                    { nombre: 'DIAN', fechas: '05-11, 06-15', tipo: 'sin-seguimiento' },
                     { nombre: 'Mónica Hernández', fechas: '06-15' },
                     { nombre: 'Adasco Ltda', fechas: '05-13, 06-16' },
                     { nombre: 'Aquafacil Ingeniería SAS', fechas: '06-18' },
@@ -1558,15 +1589,15 @@
                     { nombre: 'Serdan SAS', fechas: '05-08, 06-15' },
                     { nombre: 'WOM', fechas: '06-15' },
                     { nombre: 'Jesús Antonio Rojas', fechas: '06-15' },
-                    { nombre: 'DIAN', fechas: '06-16' },
+                    { nombre: 'DIAN', fechas: '06-16', tipo: 'sin-seguimiento' },
                     { nombre: 'Carlos A Sierra', fechas: '06-17' },
                 ]
             },
             'marija-1': {
-                nombre: 'Marija I',
+                nombre: 'Marijal I',
                 proveedores: [
                     { nombre: 'Administraciones Inmobiliarias Satélite', fechas: '05-01, 06-01' },
-                    { nombre: 'DIAN', fechas: '05-02' },
+                    { nombre: 'DIAN', fechas: '05-02', tipo: 'sin-seguimiento' },
                     { nombre: 'Elias Contreras', fechas: '05-15, 05-11, 05-16, 05-08 (varias facturas)' },
                     { nombre: 'Distrimat', fechas: '05-08' },
                     { nombre: 'Ricardo Malaver', fechas: '05-16' },
@@ -1582,7 +1613,7 @@
                 nota: 'Edificio incorporado en Junio — aún no hay historial de Mayo.',
                 proveedores: [
                     { nombre: 'Security Control', fechas: '06-16' },
-                    { nombre: 'DIAN', fechas: '06-16' },
+                    { nombre: 'DIAN', fechas: '06-16', tipo: 'sin-seguimiento' },
                     { nombre: 'Andrés Colmenares Colmenadres', fechas: '06-16' },
                     { nombre: 'Gloria Azcárate', fechas: '06-16, 06-15' },
                     { nombre: 'Misión Servir SAS', fechas: '06-24' },
@@ -1592,45 +1623,363 @@
             },
         };
 
+        // ═══════════════════════════════════════════════════════════════
+        // LÓGICA COMPARTIDA DE LA GUÍA (copia EXACTA de Hermes: functions/guiaFacturas.js).
+        // Si cambias algo aquí, cámbialo también en Hermes para que los dos muestren lo mismo.
+        // ═══════════════════════════════════════════════════════════════
+        const GuiaLogica = (() => {
+            // Estado de la Guía de Facturas Mensuales de Azeche P.H. para un edificio y un mes.
+            //
+            // ⚠️ La MISMA lógica está copiada en Azeche, cuentas-por-pagar.html (bloque "LÓGICA COMPARTIDA DE LA
+            // GUÍA"), para que la página y Hermes muestren lo mismo. Si cambias algo aquí, cámbialo allá también.
+            //
+            // guia_facturas/{edificio} = {
+            //   nombre, nota?,
+            //   proveedores: [{ nombre, fechas, diaHabitual?, tipo? }],   tipo: 'mensual' (o vacío) | 'ocasional' | 'sin-seguimiento'
+            //   excepciones: { 'AAAA-MM': { claveProveedor: { nombre, marcadoPor, fecha } } }   ← "No aplica este mes"
+            // }
+
+            const RELLENO = new Set(['sas', 'ltda', 'ltd', 'cia', 'del', 'las', 'los', 'por'])
+
+            /** "Pintalba Tecnología S.A.S." → "pintalba tecnologia s a s": sin tildes, minúsculas, solo letras y números. */
+            const normalizarNombre = (s) =>
+              String(s ?? '')
+                .normalize('NFD')
+                .replace(/[̀-ͯ]/g, '')
+                .toLowerCase()
+                .replace(/&/g, ' y ')
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim()
+
+            /** Palabras que identifican al proveedor (3+ letras, sin SAS, Ltda, Cía...). */
+            const palabrasClave = (nombre) => normalizarNombre(nombre).split(' ').filter((p) => p.length >= 3 && !RELLENO.has(p))
+
+            function puntaje(proveedor, texto) {
+              const claves = palabrasClave(proveedor)
+              if (!claves.length) return 0
+              const t = ` ${normalizarNombre(texto)} `
+              const presentes = claves.filter((p) => t.includes(` ${p} `) || (p.length >= 6 && t.includes(p))).length
+              return presentes / claves.length
+            }
+
+            /** De la lista, el nombre que mejor coincide con el texto (todas sus palabras si son 1 o 2; 2 de 3 si son más), o null. */
+            function reconocerNombre(nombres, texto) {
+              let mejor = null
+              let mejorPuntaje = 0
+              for (const n of nombres) {
+                const s = puntaje(n, texto)
+                const minimo = palabrasClave(n).length <= 2 ? 1 : 0.66
+                if (s >= minimo && s > mejorPuntaje) [mejor, mejorPuntaje] = [n, s]
+              }
+              return mejor
+            }
+
+            /** Clave del proveedor para Firebase: "Gloria Azcárate" → "gloria-azcarate". */
+            const claveProveedor = (nombre) => normalizarNombre(nombre).replace(/ /g, '-') || 'sin-nombre'
+
+            /** Día del mes en que suele llegar: diaHabitual, o el primer día de las fechas de referencia ("05-14, 06-15" → 14). */
+            function diaHabitual(p) {
+              const d = Number(p?.diaHabitual)
+              if (Number.isInteger(d) && d >= 1 && d <= 31) return d
+              const m = String(p?.fechas ?? '').match(/\d{1,2}-(\d{1,2})/)
+              return m ? Number(m[1]) : null
+            }
+
+            const tipoProveedor = (p) => (p?.tipo === 'ocasional' || p?.tipo === 'sin-seguimiento' ? p.tipo : 'mensual')
+
+            const num = (v) => parseFloat(v) || 0
+            const sumaMontos = (obj) => (obj ? Object.values(obj).reduce((s, a) => s + num(a?.monto), 0) : 0)
+
+            /** Lo que falta por pagar de una cuenta (igual que el Excel de Cuentas por Pagar). */
+            function saldoCuenta(c) {
+              const anticipo = c.anticipos ? sumaMontos(c.anticipos) : num(c.anticipo)
+              return num(c.valorNeto) + num(c.saldoPendienteAnterior) - anticipo - sumaMontos(c.abonos) - num(c.notaCreditoMonto)
+            }
+
+            const cuentaPagada = (c) => normalizarNombre(c?.estado) === 'pagada'
+
+            const listaProveedores = (guia) => (Array.isArray(guia?.proveedores) ? guia.proveedores : Object.values(guia?.proveedores ?? {})).filter((p) => p?.nombre)
+
+            /**
+             * Estado de la guía de un edificio en un mes.
+             *   guia:    guia_facturas/{edificio}
+             *   cuentas: lista de cuentas_por_pagar/{edificio}
+             *   mesId:   "2026-12"
+             *   hoyISO:  "2026-12-11" (fecha de hoy en Bogotá)
+             * Devuelve { filas, resumen }:
+             *   filas[i] = { nombre, clave, tipo, dia, estado, facturas, pago, porPagar }
+             *     estado: 'llego' | 'pendiente' | 'atrasada' | 'no-aplica' | 'ocasional' | 'sin-seguimiento'
+             *     pago:   null | 'pagada' | 'por-pagar' | 'vencida'
+             *   resumen = { recibidas, esperadas, pagadas, porPagar, atrasadas, vencidas }
+             */
+            function estadoGuia(guia, cuentas, mesId, hoyISO) {
+              const proveedores = listaProveedores(guia)
+              const nombres = proveedores.map((p) => p.nombre)
+              const excepciones = guia?.excepciones?.[mesId] ?? {}
+              const mesHoy = hoyISO.slice(0, 7)
+              const diaHoy = Number(hoyISO.slice(8, 10))
+
+              // Cuentas con fecha de recepción en el mes, repartidas por proveedor de la guía.
+              const porProveedor = new Map()
+              for (const c of cuentas ?? []) {
+                if (!c?.proveedor || !String(c.fechaRecepcion ?? '').startsWith(mesId)) continue
+                const n = reconocerNombre(nombres, c.proveedor)
+                if (!n) continue
+                if (!porProveedor.has(n)) porProveedor.set(n, [])
+                porProveedor.get(n).push(c)
+              }
+
+              const resumen = { recibidas: 0, esperadas: 0, pagadas: 0, porPagar: 0, atrasadas: 0, vencidas: 0 }
+              const filas = proveedores.map((p) => {
+                const clave = claveProveedor(p.nombre)
+                const tipo = tipoProveedor(p)
+                const dia = diaHabitual(p)
+                const facturas = (porProveedor.get(p.nombre) ?? []).map((c) => {
+                  const pagada = cuentaPagada(c)
+                  const saldo = pagada ? 0 : Math.max(0, saldoCuenta(c))
+                  return {
+                    facturaNo: c.facturaNo || '',
+                    valor: num(c.valorNeto),
+                    fechaRecepcion: c.fechaRecepcion || '',
+                    fechaVencimiento: c.fechaVencimiento || '',
+                    fechaPago: c.fechaPago || '',
+                    pagada,
+                    saldo,
+                    vencida: !pagada && Boolean(c.fechaVencimiento) && String(c.fechaVencimiento) < hoyISO,
+                  }
+                })
+
+                let estado
+                if (tipo === 'sin-seguimiento') estado = 'sin-seguimiento'
+                else if (facturas.length) estado = 'llego'
+                else if (excepciones[clave]) estado = 'no-aplica'
+                else if (tipo === 'ocasional') estado = 'ocasional'
+                else if (mesId < mesHoy) estado = 'atrasada'
+                else if (mesId > mesHoy) estado = 'pendiente'
+                else estado = dia && diaHoy > dia ? 'atrasada' : 'pendiente'
+
+                let pago = null
+                let porPagar = 0
+                if (estado === 'llego') {
+                  porPagar = facturas.reduce((s, f) => s + f.saldo, 0)
+                  pago = facturas.every((f) => f.pagada) ? 'pagada' : facturas.some((f) => f.vencida) ? 'vencida' : 'por-pagar'
+                  resumen.recibidas++
+                  resumen.porPagar += porPagar
+                  if (pago === 'pagada') resumen.pagadas++
+                  if (pago === 'vencida') resumen.vencidas++
+                }
+                if (['llego', 'pendiente', 'atrasada'].includes(estado)) resumen.esperadas++
+                if (estado === 'atrasada') resumen.atrasadas++
+                return { nombre: p.nombre, clave, tipo, dia, estado, facturas, pago, porPagar }
+              })
+              return { filas, resumen }
+            }
+            return { estadoGuia, claveProveedor, tipoProveedor, normalizarNombre };
+        })();
+
+        const NOMBRES_MES_GUIA = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        const hoyLocalISO = () => {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const escGuia = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const pesosGuia = (n) => '$' + Math.round(n || 0).toLocaleString('es-CO');
+        const fechaCortaGuia = (iso) => {
+            const [a, m, d] = String(iso || '').split('-');
+            return a && m && d ? `${d}/${m}/${a}` : (iso || '');
+        };
+
+        // Lo que se leyó al abrir el modal (se vuelve a leer al marcar "No aplica" u "ocasional").
+        let guiaEstado = { edificio: '', guia: null, desdeFirebase: false, cuentas: [], filas: [] };
+
         window.abrirGuiaFacturas = async function() {
             if (!edificioActual) {
                 alert('Selecciona un edificio primero');
                 return;
             }
 
-            const cuerpo = document.getElementById('guiaFacturasCuerpo');
-            const nombreEl = document.getElementById('guiaFacturasEdificioNombre');
-            const notaEl = document.getElementById('guiaFacturasNota');
+            // Selector de mes y año: por defecto el mes actual.
+            const hoy = new Date();
+            const selMes = document.getElementById('guiaMes');
+            const selAnio = document.getElementById('guiaAnio');
+            selMes.innerHTML = NOMBRES_MES_GUIA.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}">${n}</option>`).join('');
+            const anios = [];
+            for (let a = hoy.getFullYear() + 1; a >= 2025; a--) anios.push(a);
+            selAnio.innerHTML = anios.map(a => `<option value="${a}">${a}</option>`).join('');
+            selMes.value = String(hoy.getMonth() + 1).padStart(2, '0');
+            selAnio.value = String(hoy.getFullYear());
 
+            document.getElementById('guiaFacturasCuerpo').innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999; padding:20px;">Cargando…</td></tr>';
+            document.getElementById('guiaResumen').textContent = '';
+            document.getElementById('modalGuiaFacturas').classList.add('active');
+            await cargarGuiaFacturas();
+        };
+
+        async function cargarGuiaFacturas() {
+            const edificio = edificioActual;
             // Primero la guía de Firebase; si no responde, la lista de respaldo de arriba.
             let guia = null;
             try {
-                const snap = await get(ref(db, `guia_facturas/${edificioActual}`));
+                const snap = await get(ref(db, `guia_facturas/${edificio}`));
                 if (snap.exists()) guia = snap.val();
             } catch (e) {
                 console.warn('No se pudo leer guia_facturas; se usa la lista de respaldo', e);
             }
-            guia = guia || GUIA_FACTURAS[edificioActual];
+            const desdeFirebase = !!guia;
+            guia = guia || GUIA_FACTURAS[edificio] || null;
+
+            let cuentas = [];
+            try {
+                const snap = await get(ref(db, `cuentas_por_pagar/${edificio}`));
+                cuentas = snap.exists() ? Object.values(snap.val()) : [];
+            } catch (e) {
+                console.warn('No se pudieron leer las cuentas por pagar para la guía', e);
+            }
+            guiaEstado = { edificio, guia, desdeFirebase, cuentas, filas: [] };
+            renderGuiaFacturas();
+        }
+
+        window.renderGuiaFacturas = function() {
+            const cuerpo = document.getElementById('guiaFacturasCuerpo');
+            const nombreEl = document.getElementById('guiaFacturasEdificioNombre');
+            const notaEl = document.getElementById('guiaFacturasNota');
+            const resumenEl = document.getElementById('guiaResumen');
+            const { guia, cuentas, desdeFirebase } = guiaEstado;
+
             if (!guia) {
                 nombreEl.textContent = '';
                 notaEl.style.display = 'none';
-                cuerpo.innerHTML = '<tr><td colspan="2" style="text-align:center; color:#999; padding:20px;">Aún no hay guía de facturas registrada para este edificio</td></tr>';
-                document.getElementById('modalGuiaFacturas').classList.add('active');
+                resumenEl.textContent = '';
+                cuerpo.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999; padding:20px;">Aún no hay guía de facturas registrada para este edificio</td></tr>';
                 return;
             }
 
             nombreEl.textContent = guia.nombre;
-            if (guia.nota) {
-                notaEl.textContent = '⚠️ ' + guia.nota;
-                notaEl.style.display = 'block';
-            } else {
-                notaEl.style.display = 'none';
-            }
-            cuerpo.innerHTML = guia.proveedores.map(p => {
-                const badges = p.fechas.split(',').map(f => `<span class="guia-dia-badge">${f.trim()}</span>`).join('');
-                return `<tr><td>${p.nombre}</td><td>${badges}</td></tr>`;
+            const notas = [];
+            if (guia.nota) notas.push('⚠️ ' + guia.nota);
+            if (!desdeFirebase) notas.push('⚠️ No se pudo leer la guía de Firebase: se muestra la lista de respaldo y no se pueden marcar cambios.');
+            notaEl.textContent = notas.join('  ');
+            notaEl.style.display = notas.length ? 'block' : 'none';
+
+            const mesNum = document.getElementById('guiaMes').value;
+            const anio = document.getElementById('guiaAnio').value;
+            const mesId = `${anio}-${mesNum}`;
+            const nombreMes = `${NOMBRES_MES_GUIA[Number(mesNum) - 1]} ${anio}`;
+            const { filas, resumen: r } = GuiaLogica.estadoGuia(guia, cuentas, mesId, hoyLocalISO());
+            guiaEstado.filas = filas;
+            guiaEstado.mesId = mesId;
+
+            const alertas = [];
+            if (r.atrasadas) alertas.push(`🔴 ${r.atrasadas} atrasada(s) sin llegar`);
+            if (r.vencidas) alertas.push(`💸 ${r.vencidas} proveedor(es) con factura vencida sin pagar`);
+            resumenEl.innerHTML =
+                `${nombreMes}: ✅ ${r.recibidas} de ${r.esperadas} recibidas · 💰 ${r.pagadas} pagadas · 💸 ${pesosGuia(r.porPagar)} por pagar` +
+                (alertas.length ? `<div class="guia-alerta">${alertas.join(' · ')}</div>` : '');
+
+            const ICONO = { llego: '✅', pendiente: '⏳', atrasada: '🔴', 'no-aplica': '➖', ocasional: '·', 'sin-seguimiento': '—' };
+            const puedeEditar = desdeFirebase;
+            cuerpo.innerHTML = filas.map((f, i) => {
+                // Estado de llegada (con detalle al pasar el mouse)
+                let titulo;
+                if (f.estado === 'llego') {
+                    titulo = 'Llegó:\n' + f.facturas.map(x => `Factura ${x.facturaNo || 's/n'} · ${pesosGuia(x.valor)} · recibida ${fechaCortaGuia(x.fechaRecepcion)}`).join('\n');
+                } else if (f.estado === 'pendiente') {
+                    titulo = 'Pendiente: aún no llega' + (f.dia ? ` (suele llegar el día ${f.dia})` : '') + '.' + (puedeEditar ? '\nClic: marcar "No aplica este mes".' : '');
+                } else if (f.estado === 'atrasada') {
+                    titulo = 'Atrasada: no ha llegado' + (f.dia ? ` y ya pasó el día ${f.dia}` : '') + '.' + (puedeEditar ? '\nClic: marcar "No aplica este mes".' : '');
+                } else if (f.estado === 'no-aplica') {
+                    const ex = (guia.excepciones?.[mesId] || {})[f.clave] || {};
+                    titulo = 'No aplica este mes' + (ex.marcadoPor ? ` (marcado por ${ex.marcadoPor})` : '') + '.' + (puedeEditar ? '\nClic: quitar la marca.' : '');
+                } else if (f.estado === 'ocasional') {
+                    titulo = 'Proveedor ocasional: no se cuenta si no factura.';
+                } else {
+                    titulo = 'Sin seguimiento (no se cuenta en el resumen).';
+                }
+                const clicable = puedeEditar && ['pendiente', 'atrasada', 'no-aplica'].includes(f.estado);
+                const estadoHtml = `<button type="button" class="guia-estado" title="${escGuia(titulo)}" ${clicable ? `onclick="alternarNoAplicaGuia(${i})"` : 'disabled'}>${ICONO[f.estado]}</button>`;
+
+                // Estado de pago
+                let pagoHtml = '<span style="color:#ccc;">—</span>';
+                if (f.pago === 'pagada') {
+                    const t = 'Pagada:\n' + f.facturas.map(x => `Factura ${x.facturaNo || 's/n'}: pagada ${x.fechaPago ? 'el ' + fechaCortaGuia(x.fechaPago) : '(sin fecha de pago)'}`).join('\n');
+                    pagoHtml = `<span class="guia-pago guia-pago-pagada" title="${escGuia(t)}">💰 Pagada</span>`;
+                } else if (f.pago) {
+                    const t = f.facturas.map(x => x.pagada
+                        ? `Factura ${x.facturaNo || 's/n'}: pagada ${x.fechaPago ? 'el ' + fechaCortaGuia(x.fechaPago) : ''}`
+                        : `Factura ${x.facturaNo || 's/n'}: por pagar ${pesosGuia(x.saldo)}` + (x.fechaVencimiento ? (x.vencida ? ` · VENCIDA el ${fechaCortaGuia(x.fechaVencimiento)}` : ` · vence ${fechaCortaGuia(x.fechaVencimiento)}`) : '')
+                    ).join('\n');
+                    pagoHtml = `<span class="guia-pago guia-pago-${f.pago}" title="${escGuia(t)}">💸 ${pesosGuia(f.porPagar)}</span>`;
+                }
+
+                const gris = ['no-aplica', 'ocasional', 'sin-seguimiento'].includes(f.estado);
+                const etiqueta = f.tipo === 'ocasional' ? '<span class="guia-tipo-tag">ocasional</span>'
+                    : f.tipo === 'sin-seguimiento' ? '<span class="guia-tipo-tag">sin seguimiento</span>' : '';
+                const linkTipo = puedeEditar && f.tipo !== 'sin-seguimiento'
+                    ? `<span class="guia-tipo-link" onclick="alternarOcasionalGuia(${i})">${f.tipo === 'ocasional' ? 'volver a mensual' : 'hacer ocasional'}</span>`
+                    : '';
+                return `<tr class="${gris ? 'guia-fila-gris' : ''}">
+                    <td>${escGuia(f.nombre)}${etiqueta}</td>
+                    <td class="guia-centro">${f.dia ? `<span class="guia-dia-badge">${f.dia}</span>` : '—'}</td>
+                    <td class="guia-centro">${estadoHtml}</td>
+                    <td class="guia-centro">${pagoHtml}</td>
+                    <td class="guia-centro">${linkTipo}</td>
+                </tr>`;
             }).join('');
-            document.getElementById('modalGuiaFacturas').classList.add('active');
+        };
+
+        // ➖ "No aplica este mes": guia_facturas/{edificio}/excepciones/{AAAA-MM}/{proveedor} (Hermes también lo respeta)
+        window.alternarNoAplicaGuia = async function(i) {
+            const f = guiaEstado.filas[i];
+            const { edificio, mesId, guia } = guiaEstado;
+            if (!f || !edificio || !mesId) return;
+            const ruta = `guia_facturas/${edificio}/excepciones/${mesId}/${f.clave}`;
+            const nombreMes = `${NOMBRES_MES_GUIA[Number(mesId.slice(5)) - 1]} ${mesId.slice(0, 4)}`;
+            try {
+                if (f.estado === 'no-aplica') {
+                    if (!confirm(`¿Quitar "No aplica" de ${f.nombre} en ${nombreMes}?`)) return;
+                    await remove(ref(db, ruta));
+                } else {
+                    if (!confirm(`¿Marcar ${f.nombre} como "No aplica" en ${nombreMes}?\n\nNo se contará como factura faltante ese mes (tampoco en Hermes).`)) return;
+                    const usuario = getAuth(app).currentUser;
+                    await set(ref(db, ruta), {
+                        nombre: f.nombre,
+                        marcadoPor: usuario?.email || 'desconocido',
+                        fecha: new Date().toISOString()
+                    });
+                }
+            } catch (e) {
+                alert('No se pudo guardar: ' + e.message);
+                return;
+            }
+            const snap = await get(ref(db, `guia_facturas/${edificio}/excepciones`));
+            guia.excepciones = snap.exists() ? snap.val() : {};
+            renderGuiaFacturas();
+        };
+
+        // Proveedor ocasional: no se cuenta como faltante si ese mes no factura.
+        window.alternarOcasionalGuia = async function(i) {
+            const f = guiaEstado.filas[i];
+            const { edificio, guia } = guiaEstado;
+            if (!f || !edificio) return;
+            const lista = Array.isArray(guia.proveedores) ? guia.proveedores : null;
+            const idx = lista ? lista.findIndex(p => p && p.nombre === f.nombre) : -1;
+            if (idx < 0) {
+                alert('No se encontró el proveedor en la guía.');
+                return;
+            }
+            const nuevo = f.tipo === 'ocasional' ? 'mensual' : 'ocasional';
+            const msg = nuevo === 'ocasional'
+                ? `¿Marcar ${f.nombre} como proveedor OCASIONAL?\n\nSolo se contará los meses en que facture (todos los meses, no solo este).`
+                : `¿Volver ${f.nombre} a proveedor MENSUAL?\n\nSe contará como faltante cada mes que no llegue su factura.`;
+            if (!confirm(msg)) return;
+            try {
+                await set(ref(db, `guia_facturas/${edificio}/proveedores/${idx}/tipo`), nuevo);
+            } catch (e) {
+                alert('No se pudo guardar: ' + e.message);
+                return;
+            }
+            lista[idx].tipo = nuevo;
+            renderGuiaFacturas();
         };
 
         let edificioActual = '';
