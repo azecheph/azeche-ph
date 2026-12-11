@@ -1487,6 +1487,9 @@
 
         // ═══════════════════════════════════════════════════════════════
         // GUÍA DE FACTURAS MENSUALES POR EDIFICIO (referencia Mayo/Junio)
+        // La guía vive en Firebase: guia_facturas/{edificio}. Hermes (el asistente) la lee de ahí
+        // para avisar qué facturas faltan. Esta lista es solo el respaldo si Firebase no responde:
+        // los cambios se hacen en guia_facturas, no aquí.
         // ═══════════════════════════════════════════════════════════════
         const GUIA_FACTURAS = {
             'nepal-2': {
@@ -1589,7 +1592,7 @@
             },
         };
 
-        window.abrirGuiaFacturas = function() {
+        window.abrirGuiaFacturas = async function() {
             if (!edificioActual) {
                 alert('Selecciona un edificio primero');
                 return;
@@ -1599,7 +1602,15 @@
             const nombreEl = document.getElementById('guiaFacturasEdificioNombre');
             const notaEl = document.getElementById('guiaFacturasNota');
 
-            const guia = GUIA_FACTURAS[edificioActual];
+            // Primero la guía de Firebase; si no responde, la lista de respaldo de arriba.
+            let guia = null;
+            try {
+                const snap = await get(ref(db, `guia_facturas/${edificioActual}`));
+                if (snap.exists()) guia = snap.val();
+            } catch (e) {
+                console.warn('No se pudo leer guia_facturas; se usa la lista de respaldo', e);
+            }
+            guia = guia || GUIA_FACTURAS[edificioActual];
             if (!guia) {
                 nombreEl.textContent = '';
                 notaEl.style.display = 'none';
